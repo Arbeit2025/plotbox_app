@@ -224,7 +224,7 @@ struct PlotEditor: View {
             exportType=json ? .json : (UTType(filenameExtension:"md") ?? .plainText)
             exportName=json ? "plotbox.json" : "plotbox.md"
             exporting=true
-        } catch {error="書き出しに失敗しました。";showError=true}
+        } catch {self.error="書き出しに失敗しました。";showError=true}
     }
 }
 struct PlotFieldEditor: View {
