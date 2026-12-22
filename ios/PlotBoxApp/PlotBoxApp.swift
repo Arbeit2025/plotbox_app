@@ -177,7 +177,7 @@ struct PlotEditor: View {
                 Text("右上の編集で並べ替え、左へスワイプで複製・削除できます。").font(.footnote).foregroundStyle(.secondary)
             }
             Section("連携・書き出し") {
-                NavigationLink { ConsultView(plot:draft) } label:{Label("AIと相談（ココア）",systemImage:"bubble.left.and.bubble.right")}
+                NavigationLink { ConsultView(plot:draft) } label:{Label("AIに相談",systemImage:"bubble.left.and.bubble.right")}
                 Button { export(json:true) } label:{Label("JSONを書き出す",systemImage:"square.and.arrow.up")}
                 Button { export(json:false) } label:{Label("Markdownを書き出す",systemImage:"doc.text")}
                 ShareLink(item:draft.markdown()) {Label("プロットを共有",systemImage:"square.and.arrow.up.on.square")}
@@ -268,22 +268,22 @@ struct ConsultView: View {
     let requests=["このプロットの改善点を提案して。","この箱書きを短編小説にして。","各場面をアニメ用の絵コンテにして。","登場人物の感情の流れを整理して。","改善案をPlotBox互換JSONにして。"]
     var body: some View {
         Form {
-            Section("ChatGPT・ココアと相談") {
-                Text("相談内容を選び、送る文章を確認してから共有またはコピーしてください。ChatGPTのこの会話に貼り付けて送れます。自動同期や外部への自動送信はありません。").font(.footnote)
+            Section("ChatGPTで相談") {
+                Text("相談内容を選び、送る文章を確認してから共有またはコピーしてください。ご自身のChatGPTアカウントで会話に貼り付けて送れます。自動同期や外部への自動送信はありません。").font(.footnote)
                 Picker("相談内容",selection:$selected){ForEach(requests,id:\.self){Text($0).tag($0)}}
                 Text(plot.prompt(selected)).font(.footnote).textSelection(.enabled)
             }
             Section("送る方法") {
                 ShareLink(item:plot.prompt(selected)){Label("相談文を共有",systemImage:"square.and.arrow.up")}
                 Button {UIPasteboard.general.string=plot.prompt(selected);copied=true} label:{Label("相談文をコピー",systemImage:"doc.on.doc")}
-                if copied {Text("コピーしました。ChatGPTのココアとの会話に貼り付けてね。").font(.footnote).foregroundStyle(.secondary)}
+                if copied {Text("コピーしました。ChatGPTの会話に貼り付けてください。").font(.footnote).foregroundStyle(.secondary)}
                 Link("ChatGPTを開く",destination:URL(string:"https://chatgpt.com/")!)
             }
             Section("回答をPlotBoxに戻す") {
                 Text("返ってきた互換JSONをファイルに保存し、作品一覧の「JSONから作品を取り込む」で追加できます。既存作品を上書きしません。")
                     .font(.footnote)
             }
-        }.navigationTitle("AIと相談")
+        }.navigationTitle("AIに相談")
     }
 }
 struct HelpView: View {
