@@ -1,0 +1,5 @@
+.DS_Store
+build/
+DerivedData/
+ios/PlotBoxApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+*.xcuserstate
