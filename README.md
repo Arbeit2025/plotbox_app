@@ -8,6 +8,6 @@
 - 内部テストのみ、App Store申請なし。
 
 テスト：`swiftc ios/PlotBoxApp/PlotModels.swift tests/PlotModelSmoke.swift -o /tmp/plotbox-smoke && /tmp/plotbox-smoke`。
-アイコンは `python3 tools/generate-icon.py` で生成。CIの前処理に含む。
+アプリアイコンは紫地に白い閉じた立方体（`tools/plotbox-icon.png`）。`python3 tools/generate-icon.py` でアセットカタログへコピー・形式検証。CIの前処理に含む。
 
 Web版はMITライセンス。iOS版はユーザー専用非公開リポジトリ。元のWeb版は変更しない。
