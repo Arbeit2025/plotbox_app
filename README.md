@@ -5,7 +5,10 @@ iPhone単体で使える、独立したSwiftUIのネイティブ創作アプリ�
 - Bundle ID: com.arbeit.plotbox
 - Version: 1.0
 - App Store Connect: 6850834858
-- 内部テストのみ、App Store申請なし。
+- 内部テストとは別にApp Store用候補のビルドを手動実行できる。審査提出はApp Store Connectで別途実施する。
+
+プライバシーポリシー: https://app-pages.onrender.com/privacy-plotbox.html  
+サポート: https://app-pages.onrender.com/support-plotbox.html
 
 テスト：`swiftc ios/PlotBoxApp/PlotModels.swift tests/PlotModelSmoke.swift -o /tmp/plotbox-smoke && /tmp/plotbox-smoke`。
 アプリアイコンは紫地に白い閉じた立方体（`tools/plotbox-icon.png`）。`python3 tools/generate-icon.py` でアセットカタログへコピー・形式検証。CIの前処理に含む。

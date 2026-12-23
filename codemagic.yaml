@@ -151,3 +151,156 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+
+  ios-app-store-candidate:
+    name: PlotBox - App Store review candidate
+    instance_type: mac_mini_m2
+    max_build_duration: 25
+    integrations:
+      app_store_connect: Internal TestFlight
+    environment:
+      xcode: '27.1'
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.arbeit.plotbox
+      vars:
+        APPLE_ID: '6850834858'
+        BUNDLE_ID: com.arbeit.plotbox
+        APP_SCHEME: PlotBoxApp
+        APP_VERSION: '1.0'
+        MIN_BUILD: '4'
+    scripts:
+      - name: Generate icon and run PlotBox model smoke tests
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          python3 tools/generate-icon.py
+          swiftc ios/PlotBoxApp/PlotModels.swift tests/PlotModelSmoke.swift -o /tmp/plotbox-smoke
+          /tmp/plotbox-smoke
+          xcodebuild -project ios/PlotBoxApp.xcodeproj -scheme PlotBoxApp -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Archive and verify App Store candidate IPA
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          latest="$(app-store-connect get-latest-testflight-build-number --pre-release-version "$APP_VERSION" "$APPLE_ID")"
+          [[ "$latest" =~ ^[0-9]{1,8}$ ]] || { echo "Could not determine the previous TestFlight build."; exit 1; }
+          BUILD_NUMBER="$((10#$latest + 1))"
+          if (( BUILD_NUMBER < MIN_BUILD )); then BUILD_NUMBER="$MIN_BUILD"; fi
+          echo "Build number: $BUILD_NUMBER"
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          xcode-project use-profiles --archive-method app-store --export-options-plist "$work/ExportOptions.plist" --custom-export-options='{"testFlightInternalTestingOnly":false,"manageAppVersionAndBuildNumber":false,"destination":"export"}'
+          [[ "$(plutil -extract testFlightInternalTestingOnly raw "$work/ExportOptions.plist")" = false ]]
+          [[ "$(plutil -extract manageAppVersionAndBuildNumber raw "$work/ExportOptions.plist")" = false ]]
+          xcodebuild archive -project ios/PlotBoxApp.xcodeproj -scheme PlotBoxApp -configuration Release -destination 'generic/platform=iOS' -archivePath "$work/PlotBox.xcarchive" "MARKETING_VERSION=$APP_VERSION" "CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+          xcodebuild -exportArchive -archivePath "$work/PlotBox.xcarchive" -exportOptionsPlist "$work/ExportOptions.plist" -exportPath "$work/export"
+          shopt -s nullglob
+          ipas=("$work/export/"*.ipa)
+          [[ "${#ipas[@]}" = 1 ]]
+          unzip -q "${ipas[0]}" -d "$work/unpacked"
+          app="$work/unpacked/Payload/PlotBoxApp.app"
+          codesign --verify --deep --strict "$app"
+          [[ "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$BUNDLE_ID" ]]
+          [[ "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = "$APP_VERSION" ]]
+          [[ "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$BUILD_NUMBER" ]]
+          [[ -e "$app/PrivacyInfo.xcprivacy" ]]
+          mkdir -p build/verified
+          cp "${ipas[0]}" "build/verified/PlotBoxApp-$BUILD_NUMBER.ipa"
+      - name: Verify approved owner-only internal distribution
+        script: |
+          set -euo pipefail
+          # Read-only check of the actual App Store Connect groups. Never modify tester settings.
+          # Allow only the existing, explicitly authorized owner-only automatic Internal group.
+          # Use the same installed CLI's PEM/@file/@env resolution and JWT generation
+          # that already succeeded when obtaining the latest TestFlight build number.
+          cli_path="$(command -v app-store-connect)"
+          python_bin=python3
+          if ! "$python_bin" -c 'from codemagic.tools.app_store_connect.arguments import AppStoreConnectArgument' >/dev/null 2>&1; then
+            if command -v pyenv >/dev/null 2>&1; then
+              cli_path="$(pyenv which app-store-connect 2>/dev/null || printf '%s' "$cli_path")"
+            fi
+            shebang="$(head -n 1 "$cli_path")"
+            case "$shebang" in
+              '#!'/*/python*) python_bin="${shebang#\#!}" ;;
+              *) echo "Cannot resolve Codemagic CLI Python SDK; upload stopped."; exit 1 ;;
+            esac
+          fi
+          "$python_bin" - <<'PY'
+          import argparse, os, json, urllib.parse, urllib.request
+          from pathlib import Path
+          from codemagic.apple.app_store_connect import AppStoreConnectApiClient
+          from codemagic.tools.app_store_connect.arguments import AppStoreConnectArgument, Types
+          def require(name):
+              value = os.environ.get(name)
+              if not value:
+                  raise RuntimeError("Missing integration credential: " + name)
+              return value
+          try:
+              args = argparse.Namespace(issuer_id=None, key_identifier=None, private_key=None)
+              issuer = AppStoreConnectArgument.ISSUER_ID.from_args(args)
+              key_id = AppStoreConnectArgument.KEY_IDENTIFIER.from_args(args)
+              key = AppStoreConnectArgument.PRIVATE_KEY.from_args(args)
+              if issuer is None or key_id is None:
+                  raise ValueError("Missing integration identifiers")
+              if key is None:
+                  for directory in Types.PrivateKeyArgument.PRIVATE_KEY_LOCATIONS:
+                      p = Path(directory).expanduser() / f"AuthKey_{key_id.value}.p8"
+                      if p.is_file():
+                          key = Types.PrivateKeyArgument(p.read_text())
+                          break
+              if key is None:
+                  raise ValueError("Private key unavailable")
+              client = AppStoreConnectApiClient(key_id.value, issuer.value, key.value,
+                                               enable_jwt_cache=False, log_requests=False)
+              headers = client.generate_auth_headers()
+          except Exception as exc:
+              raise RuntimeError(f"Integration credential resolution failed ({type(exc).__name__}); upload stopped") from None
+          import hashlib
+          app = require("APPLE_ID")
+          root = "https://api.appstoreconnect.apple.com/v1"
+          if app != "6850834858":
+              raise RuntimeError("Unexpected app; upload stopped")
+          def records(url):
+              result = []
+              while url:
+                  u = urllib.parse.urlsplit(url)
+                  if u.scheme != "https" or u.netloc != "api.appstoreconnect.apple.com":
+                      raise RuntimeError("Unexpected pagination URL")
+                  req = urllib.request.Request(url, headers=headers)
+                  with urllib.request.urlopen(req, timeout=30) as response:
+                      payload = json.load(response)
+                  result.extend(payload["data"])
+                  if len(result) > 1000:
+                      raise RuntimeError("Unexpected record count")
+                  url = payload.get("links", {}).get("next")
+              return result
+          url = root + "/apps/" + urllib.parse.quote(app, safe="") + "/betaGroups?limit=200&fields%5BbetaGroups%5D=name%2CisInternalGroup%2ChasAccessToAllBuilds"
+          approved = []
+          for group in records(url):
+              attrs = group["attributes"]
+              internal, automatic = attrs.get("isInternalGroup"), attrs.get("hasAccessToAllBuilds")
+              if type(internal) is not bool or type(automatic) is not bool:
+                  raise RuntimeError("Unexpected group settings; upload stopped")
+              if not automatic:
+                  continue
+              if not internal or attrs.get("name") != "Internal":
+                  raise RuntimeError("Unexpected automatic distribution group; upload stopped")
+              approved.append(group["id"])
+          if len(approved) != 1:
+              raise RuntimeError("Expected exactly one approved automatic internal group; upload stopped")
+          group_id = urllib.parse.quote(approved[0], safe="")
+          testers = records(root + "/betaGroups/" + group_id + "/betaTesters?limit=200&fields%5BbetaTesters%5D=email")
+          expected = "e0a5ae55b794f53a5062094884c7e21291f9ae867be9a08d2a99886f19d3b2ec"
+          def owner_hash(t):
+              return hashlib.sha256(t["attributes"]["email"].strip().lower().encode()).hexdigest()
+          if len(testers) != 1 or owner_hash(testers[0]) != expected:
+              raise RuntimeError("Unexpected internal tester roster; upload stopped")
+          print("Verified the existing Internal group has only the authorized owner. No group settings changed.")
+          PY
+    artifacts:
+      - build/verified/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

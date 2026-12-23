@@ -296,8 +296,10 @@ struct HelpView: View {
             Section("バックアップ・AI相談"){
                 Text("作品はJSONファイルで保存・取り込みができます。Markdownでの共有やAI相談は、内容を確認してから自分で送信する方式です。外部サービスとの自動同期やAI API利用はありません。")
             }
-            Section("プライバシー"){
+            Section("プライバシー・サポート"){
                 Text("作品は端末内に保存されます。アカウント登録や外部通信は不要です。共有を選択したときだけ外部アプリに渡せます。手動でバックアップしてください。")
+                Link("プライバシーポリシー",destination:URL(string:"https://app-pages.onrender.com/privacy-plotbox.html")!)
+                Link("サポート",destination:URL(string:"https://app-pages.onrender.com/support-plotbox.html")!)
             }
         }.navigationTitle("使い方")
     }
