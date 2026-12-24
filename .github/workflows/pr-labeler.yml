@@ -1,0 +1,21 @@
+name: Label PRs
+
+# githubbot標準セット：変更パスに応じてPRへラベルを付与する（設定は .github/labeler.yml）。
+# pull_request_target を使うため、フォークからのPRでもラベル付けできる。
+# ※このワークフローではPRのコードをチェックアウト／実行しないこと。
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/labeler@v5
+        with:
+          repo-token: "${{ secrets.GITHUB_TOKEN }}"
