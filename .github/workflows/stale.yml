@@ -1,0 +1,46 @@
+name: Mark stale issues and pull requests
+
+# githubbot標準セット：長期間動きのないIssue／PRに stale ラベルを付け、
+# さらに放置されたら自動クローズする。
+# 60日無活動でstale、7日後にクローズ（＝合計67日）。
+# ラベル「pinned」「security」の付いたものは対象外。
+
+on:
+  schedule:
+    - cron: "30 1 * * *" # 毎日 01:30 UTC
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@v9
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          days-before-issue-stale: 60
+          days-before-pr-stale: 60
+          days-before-issue-close: 7
+          days-before-pr-close: 7
+          stale-issue-label: "stale"
+          stale-pr-label: "stale"
+          stale-issue-message: >
+            このIssueは60日間更新がなかったため、自動的にstaleとしてマークされました。
+            対応が必要な場合は、コメントを追加してください。
+            7日以内に更新がない場合、自動的にクローズされます。
+          stale-pr-message: >
+            このPRは60日間更新がなかったため、自動的にstaleとしてマークされました。
+            対応が必要な場合は、コメントを追加してください。
+            7日以内に更新がない場合、自動的にクローズされます。
+          close-issue-message: >
+            長期間更新がなかったため、自動的にクローズしました。
+            再度対応が必要な場合は、再オープンしてください。
+          close-pr-message: >
+            長期間更新がなかったため、自動的にクローズしました。
+            再度対応が必要な場合は、再オープンしてください。
+          exempt-issue-labels: "pinned,security"
+          exempt-pr-labels: "pinned,security"
+          operations-per-run: 100
