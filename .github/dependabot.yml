@@ -1,0 +1,19 @@
+# githubbot標準セット：GitHub Actions のバージョンを週次でチェックし、
+# 更新PRを自動作成する。patch/minor は dependabot-auto-merge.yml で自動マージ。
+# アプリ側の依存（SwiftPM / npm 等）はプロジェクト構成に応じて別途追加する。
+
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Tokyo"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "ci"
