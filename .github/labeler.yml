@@ -1,0 +1,33 @@
+# githubbot標準セット：actions/labeler 用のパス→ラベル対応表。
+# プロジェクト構成に合わせてパターンを調整してよい。
+# ラベルが存在しない場合、labeler が自動作成する。
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*.md"
+          - "docs/**"
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/Package.swift"
+          - "**/Package.resolved"
+          - "**/package.json"
+          - "**/package-lock.json"
+          - "**/Gemfile"
+          - "**/Gemfile.lock"
+          - "**/requirements*.txt"
+          - "**/pyproject.toml"
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*Test*.swift"
+          - "**/tests/**"
+          - "**/Tests/**"
